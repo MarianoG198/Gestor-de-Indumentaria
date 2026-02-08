@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Indumentaria</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        #app-content { display: none; }
+        .login-container { max-width: 400px; margin-top: 100px; }
+        .item-fila { border-bottom: 1px solid #eee; padding-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="login-section" class="login-container mx-auto shadow p-4 bg-white rounded">
+        <h2 class="text-center mb-4">Iniciar Sesión</h2>
+        <div class="mb-3">
+            <label class="form-label">Usuario</label>
+            <input type="text" id="username" class="form-control">
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Contraseña</label>
+            <input type="password" id="password" class="form-control">
+        </div>
+        <button onclick="login()" class="btn btn-primary w-100">Entrar</button>
+        <div id="login-error" class="text-danger mt-2 text-center"></div>
+    </div>
+
+    <div id="app-content" class="mt-5">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1>Panel de Gestión</h1>
+            <button onclick="logout()" class="btn btn-outline-danger btn-sm">Cerrar Sesión</button>
+        </div>
+
+        <ul class="nav nav-tabs" id="myTab" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#ventas">Ventas</button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#stock">Control de Stock</button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#carga">Carga de Mercadería</button>
+            </li>
+        </ul>
+
+        <div class="tab-content border-start border-end border-bottom p-4 bg-white shadow-sm">
+            
+            <div class="tab-pane fade show active" id="ventas">
+                <h3>Nueva Venta</h3>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Nombre del Cliente</label>
+                    <input type="text" id="venta-cliente" class="form-control" placeholder="Ej: Juan Pérez">
+                </div>
+                <div id="contenedor-items-venta">
+                    <div class="row g-2 mb-2 item-fila">
+                        <div class="col-md-6">
+                            <input type="text" class="form-control v-nombre" placeholder="Prenda (Ej: Remera)">
+                        </div>
+                        <div class="col-md-3">
+                            <input type="text" class="form-control v-talle" placeholder="Talle">
+                        </div>
+                        <div class="col-md-3">
+                            <input type="number" class="form-control v-cant" placeholder="Cant" min="1">
+                        </div>
+                    </div>
+                </div>
+                <button onclick="agregarFilaVenta()" class="btn btn-sm btn-outline-primary mt-2">+ Agregar otra prenda</button>
+                <hr>
+                <button onclick="procesarVenta()" class="btn btn-success w-100 btn-lg">Finalizar Venta</button>
+                <div id="venta-msj" class="mt-3"></div>
+            </div>
+
+            <div class="tab-pane fade" id="stock">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3>Inventario Actual</h3>
+                    <button onclick="cargarStock()" class="btn btn-sm btn-outline-primary">Actualizar Tabla</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ID</th>
+                                <th>Prenda</th>
+                                <th>Talle</th>
+                                <th>Cantidad</th>
+                                <th>Precio</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-stock-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="carga">
+                <h3>Cargar Stock / Productos</h3>
+                <form id="form-carga" class="row g-3 bg-light p-3 rounded">
+                    <div class="col-md-6">
+                        <label class="form-label">Nombre de la Prenda</label>
+                        <input type="text" id="carga-nombre" class="form-control" placeholder="Ej: Remera" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Talle</label>
+                        <input type="text" id="carga-talle" class="form-control" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Cantidad a sumar</label>
+                        <input type="number" id="carga-cantidad" class="form-control" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Precio de Venta</label>
+                        <input type="number" id="carga-precio" class="form-control" required>
+                    </div>
+                    <div class="col-12">
+                        <button type="button" onclick="subirMercaderia()" class="btn btn-primary">Guardar Stock</button>
+                    </div>
+                </form>
+                <div id="carga-msj" class="mt-3"></div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    const API_URL = "http://127.0.0.1:8000";
+
+    async function login() {
+        const user = document.getElementById('username').value;
+        const pass = document.getElementById('password').value;
+        const errorDiv = document.getElementById('login-error');
+        
+        const formData = new FormData();
+        formData.append('username', user);
+        formData.append('password', pass);
+
+        try {
+            const response = await fetch(`${API_URL}/token`, { method: 'POST', body: formData });
+            if (response.ok) {
+                const data = await response.json();
+                localStorage.setItem('token', data.access_token);
+                showApp();
+            } else {
+                errorDiv.innerText = "Usuario o contraseña incorrectos";
+            }
+        } catch (e) { errorDiv.innerText = "Error de conexión"; }
+    }
+
+    function showApp() {
+        document.getElementById('login-section').style.display = 'none';
+        document.getElementById('app-content').style.display = 'block';
+        cargarStock();
+    }
+
+    function logout() {
+        localStorage.removeItem('token');
+        location.reload();
+    }
+
+    // --- NUEVAS FUNCIONES PARA CARGA Y VENTAS ---
+
+    function agregarFilaVenta() {
+        const contenedor = document.getElementById('contenedor-items-venta');
+        const filas = contenedor.getElementsByClassName('item-fila');
+        if (filas.length < 8) {
+            const nuevaFila = filas[0].cloneNode(true);
+            Array.from(nuevaFila.getElementsByTagName('input')).forEach(i => i.value = "");
+            contenedor.appendChild(nuevaFila);
+        } else {
+            alert("Máximo 8 ítems por venta");
+        }
+    }
+
+    async function subirMercaderia() {
+        const token = localStorage.getItem('token');
+        const data = {
+            nombre_prenda: document.getElementById('carga-nombre').value,
+            talle: document.getElementById('carga-talle').value,
+            cantidad: parseInt(document.getElementById('carga-cantidad').value),
+            precio: parseFloat(document.getElementById('carga-precio').value)
+        };
+
+        try {
+            const response = await fetch(`${API_URL}/productos/stock`, {
+                method: 'POST',
+                headers: { 
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json' 
+                },
+                body: JSON.stringify(data)
+            });
+
+            const msj = document.getElementById('carga-msj');
+            if (response.ok) {
+                msj.innerHTML = '<div class="alert alert-success">✅ Stock actualizado</div>';
+                document.getElementById('form-carga').reset();
+                cargarStock();
+            } else {
+                const errorData = await response.json();
+                msj.innerHTML = `<div class="alert alert-danger">❌ Error: ${errorData.detail}</div>`;
+            }
+        } catch (e) { console.error(e); }
+    }
+
+    async function procesarVenta() {
+        const token = localStorage.getItem('token');
+        const cliente = document.getElementById('venta-cliente').value;
+        const filas = document.getElementsByClassName('item-fila');
+        const items = [];
+
+        for (let fila of filas) {
+            const nombre = fila.querySelector('.v-nombre').value;
+            const talle = fila.querySelector('.v-talle').value;
+            const cant = fila.querySelector('.v-cant').value;
+            if (nombre && talle && cant) {
+                items.push({ nombre_prenda: nombre, talle: talle, cantidad: parseInt(cant) });
+            }
+        }
+
+        try {
+            const response = await fetch(`${API_URL}/ventas/`, {
+                method: 'POST',
+                headers: { 
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json' 
+                },
+                body: JSON.stringify({ cliente: cliente, items: items })
+            });
+
+            const msj = document.getElementById('venta-msj');
+            if (response.ok) {
+                const res = await response.json();
+                msj.innerHTML = `<div class="alert alert-success">✅ Venta realizada por $${res.total}</div>`;
+                document.getElementById('venta-cliente').value = "";
+                // Resetear filas a solo una
+                document.getElementById('contenedor-items-venta').innerHTML = document.getElementById('contenedor-items-venta').children[0].outerHTML;
+                cargarStock();
+            } else {
+                const err = await response.json();
+                msj.innerHTML = `<div class="alert alert-danger">❌ Error: ${err.detail}</div>`;
+            }
+        } catch (e) { console.error(e); }
+    }
+
+    async function cargarStock() {
+        const token = localStorage.getItem('token');
+        if (!token) return;
+        try {
+            const response = await fetch(`${API_URL}/productos/`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (response.ok) {
+                const productos = await response.json();
+                const tablaBody = document.getElementById('tabla-stock-body');
+                tablaBody.innerHTML = "";
+                productos.forEach(prod => {
+                    prod.items.forEach(item => {
+                        tablaBody.innerHTML += `
+                            <tr>
+                                <td>${prod.id}</td>
+                                <td><strong>${prod.nombre}</strong></td>
+                                <td>${item.talle}</td>
+                                <td>${item.cantidad}</td>
+                                <td>$${item.precio.toLocaleString()}</td>
+                            </tr>`;
+                    });
+                });
+            }
+        } catch (e) { console.error(e); }
+    }
+
+    window.onload = () => { if (localStorage.getItem('token')) showApp(); };
+</script>
+</body>
+</html>

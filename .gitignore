@@ -1,0 +1,17 @@
+# Entornos virtuales
+venv/
+env/
+.env
+
+# Python basura
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Base de datos local (para que cada uno tenga la suya)
+*.db
+*.sqlite3
+
+# IDEs
+.vscode/
+.idea/
