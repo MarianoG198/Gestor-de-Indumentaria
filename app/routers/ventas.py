@@ -8,35 +8,15 @@ router = APIRouter(
     tags=["ventas"]
 )
 
-# Dependencia para la base de datos
-get_db = database.get_db
-
 @router.post("/", response_model=schemas.VentaResponse)
-def crear_venta(
-    venta: schemas.VentaCreate, 
-    db: Session = Depends(get_db), 
-    token: str = Depends(auth.oauth2_scheme)
-):
-    """
-    Registra una nueva venta con múltiples productos y descuenta el stock.
-    """
+def crear_venta(venta: schemas.VentaCreate, db: Session = Depends(database.get_db), token: str = Depends(auth.oauth2_scheme)):
     try:
-        nueva_venta = crud.registrar_venta(db=db, venta=venta)
-        return nueva_venta
+        return crud.registrar_venta(db=db, venta=venta)
     except Exception as e:
-        # Si el error viene del stock insuficiente o producto no encontrado
         raise HTTPException(status_code=400, detail=str(e))
 
 @router.get("/", response_model=List[schemas.VentaResponse])
-def leer_ventas(
-    skip: int = 0, 
-    limit: int = 100, 
-    db: Session = Depends(get_db),
-    token: str = Depends(auth.oauth2_scheme)
-):
-    """
-    Lista las ventas realizadas (Historial).
-    """
+def leer_ventas(db: Session = Depends(database.get_db), token: str = Depends(auth.oauth2_scheme)):
     from .. import models
-    ventas = db.query(models.Sale).offset(skip).limit(limit).all()
-    return ventas
+    # Traemos las ventas de la más nueva a la más vieja
+    return db.query(models.Sale).order_by(models.Sale.fecha.desc()).all()

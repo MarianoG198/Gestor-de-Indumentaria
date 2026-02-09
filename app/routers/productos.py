@@ -1,8 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
 from .. import crud, schemas, database, auth
-from ..auth import oauth2_scheme 
 
 router = APIRouter(
     prefix="/productos",
@@ -11,44 +10,39 @@ router = APIRouter(
 
 get_db = database.get_db
 
-# 1. Crear producto base (ej: Remera)
-@router.post("/", response_model=schemas.Product)
-def create_product(
-    product: schemas.ProductCreate, 
-    db: Session = Depends(get_db),
-    token: str = Depends(oauth2_scheme)
-):
-    return crud.create_product(db=db, product=product)
-
-# 2. El endpoint que usa tu nuevo formulario de carga por NOMBRE
-@router.post("/stock")
-def agregar_stock(
-    datos: schemas.StockUpdate, 
-    db: Session = Depends(get_db),
-    token: str = Depends(oauth2_scheme)
-):
-    resultado = crud.update_product_stock_by_name(
-        db, 
-        nombre_producto=datos.nombre_prenda, 
-        talle=datos.talle, 
-        cantidad=datos.cantidad, 
-        precio=datos.precio
-    )
-    if not resultado:
-        raise HTTPException(status_code=404, detail=f"El producto '{datos.nombre_prenda}' no existe. Créalo primero.")
-    return {"message": "Stock actualizado correctamente"}
-
-# 3. Listado de productos para la tabla
 @router.get("/", response_model=List[schemas.Product])
 def read_products(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     return crud.get_products(db, skip=skip, limit=limit)
 
-# 4. (Opcional) Mantengo este por si lo usas, pero corregido para que no dé error
-@router.post("/{product_id}/stock/", response_model=schemas.StockItem)
-def create_stock_for_product(
-    product_id: int, 
-    item: schemas.StockItemCreate, 
+@router.post("/stock", response_model=schemas.StockItem)
+def agregar_stock(
+    datos: schemas.StockUpdate, 
     db: Session = Depends(get_db),
-    token: str = Depends(oauth2_scheme)
+    token: str = Depends(auth.oauth2_scheme)
 ):
-    return crud.update_or_create_stock(db=db, stock_data=item, product_id=product_id)
+    resultado = crud.update_product_stock_by_name(
+        db,
+        nombre_producto=datos.nombre_prenda,
+        talle=datos.talle,
+        cantidad=datos.cantidad,
+        precio=datos.precio
+    )
+    if not resultado:
+        raise HTTPException(status_code=404, detail="Error al actualizar stock")
+    return resultado
+
+# RUTA PARA ELIMINAR
+@router.delete("/stock/{stock_id}")
+def eliminar_stock(
+    stock_id: int, 
+    db: Session = Depends(get_db), 
+    token: str = Depends(auth.oauth2_scheme)
+):
+    from .. import models
+    item = db.query(models.StockItem).filter(models.StockItem.id == stock_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Item de stock no encontrado")
+    
+    db.delete(item)
+    db.commit()
+    return {"message": "Item eliminado correctamente"}

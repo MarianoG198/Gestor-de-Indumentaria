@@ -13,7 +13,7 @@ class UserCreate(UserBase):
 class StockItemBase(BaseModel):
     talle: str
     cantidad: int = Field(..., ge=0)
-    precio: float = Field(..., ge=0) # 
+    precio: float = Field(..., ge=0)
 
 class StockItemCreate(StockItemBase):
     pass
@@ -40,7 +40,7 @@ class Product(ProductBase):
     class Config:
         from_attributes = True
 
-# --- Esquemas para la Venta ---
+# --- Esquemas para la Venta (Entrada) ---
 class VentaItem(BaseModel):
     nombre_prenda: str
     talle: str
@@ -50,11 +50,24 @@ class VentaCreate(BaseModel):
     cliente: str
     items: List[VentaItem]
 
+# --- Esquemas para la Venta (Salida/Historial) ---
+class SaleDetailResponse(BaseModel):
+    id: int
+    producto_id: int
+    talle: str
+    cantidad: int
+    precio_unitario: float
+
+    class Config:
+        from_attributes = True
+
 class VentaResponse(BaseModel):
     id: int
     cliente: str
-    total: float
     fecha: datetime
+    total: float
+    detalles: List[SaleDetailResponse]
+
     class Config:
         from_attributes = True
 
